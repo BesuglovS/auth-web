@@ -496,6 +496,19 @@ body {
 }
 
 /* Матрица «ученики × задания ОГЭ» на странице класса */
+.attempts-class-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.attempts-class-picker .form-group {
+    min-width: 240px;
+    margin-bottom: 0;
+}
+
 .attempts-columns-fieldset {
     margin: 0;
     padding: 0;

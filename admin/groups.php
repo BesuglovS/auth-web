@@ -251,11 +251,34 @@ if ($editGroup && $groupUsers && $selectedOgeTasks) {
             </table>
         </div>
 
-        <h2 style="margin-top: 24px;">Результаты по заданиям ОГЭ</h2>
+        <h2 id="oge-results" style="margin-top: 24px;">Результаты по заданиям ОГЭ</h2>
         <p class="muted" style="margin-bottom: 12px;">
             В ячейке — количество принятых (accepted) попыток по заданию. Наведите курсор,
             чтобы увидеть все попытки и дату последнего решения.
         </p>
+
+        <form method="get" class="attempts-class-picker" aria-label="Выбор класса">
+            <input type="hidden" name="page" value="admin-groups">
+            <?php if (isset($_GET['columns']) || isset($_GET['tasks'])): ?>
+                <input type="hidden" name="columns" value="1">
+                <?php foreach ($selectedOgeTasks as $task): ?>
+                    <input type="hidden" name="tasks[]" value="<?= htmlspecialchars($task) ?>">
+                <?php endforeach; ?>
+            <?php endif; ?>
+            <div class="form-group">
+                <label for="matrix_group_id">Класс</label>
+                <select name="edit" id="matrix_group_id">
+                    <?php foreach ($groups as $g): ?>
+                        <option value="<?= (int) $g['id'] ?>" <?= (int) $editGroup['id'] === (int) $g['id'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($g['name']) ?> (<?= (int) $g['user_count'] ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-small btn-primary">Показать класс</button>
+            </div>
+        </form>
 
         <form method="get" class="attempts-columns-form" aria-label="Выбор заданий в таблице">
             <input type="hidden" name="page" value="admin-groups">
@@ -475,6 +498,7 @@ if ($editGroup && $groupUsers && $selectedOgeTasks) {
                         <td>
                           <div class="actions">
                             <a href="<?= BASE_URL ?>/index.php?page=admin-groups&edit=<?= $g['id'] ?>" class="btn btn-small btn-secondary">Ред.</a>
+                            <a href="<?= BASE_URL ?>/index.php?page=admin-groups&edit=<?= $g['id'] ?>#oge-results" class="btn btn-small btn-secondary">Результаты</a>
                             <form method="POST" class="inline-form" onsubmit="return confirm('Удалить класс <?= htmlspecialchars($g['name']) ?>?')">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete">
