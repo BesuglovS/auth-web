@@ -44,6 +44,7 @@ class Router
             'admin-groups' => require BASE_PATH . '/admin/groups.php',
             'admin-change-password' => require BASE_PATH . '/admin/change_password.php',
             'admin-activity' => require BASE_PATH . '/admin/activity.php',
+            'admin-attempts' => require BASE_PATH . '/admin/attempts.php',
             default => $this->render404(),
         };
         $content = ob_get_clean();

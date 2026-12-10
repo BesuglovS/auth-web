@@ -29,6 +29,7 @@
   - Отчёт об активности учеников (входы/выходы, просмотренные страницы, время)
 - REST API (`/api/`) для программного входа, проверки сессии, списков учеников/классов
 - Единый API прогресса по всем курсам (`/api/progress.php`)
+- История попыток решения задач (`/api/attempts.php`, контест-подобная модель)
 - Учёт активности учеников (heartbeat'и `/api/track.php`)
 - CORS для разрешённых поддоменов (`ALLOWED_ORIGINS`) и серверные вызовы с доверенных IP (`ALLOWED_IPS`)
 
@@ -94,6 +95,17 @@ auth-web/
 портале na-web. Курсы могут отчитываться за ученика сервер-к-серверу
 (без Origin с доверенного IP, с явным `user_id`); браузерные запросы всегда
 идут по куке `auth_session`.
+
+## История попыток
+
+Таблица `attempts` и эндпоинт `/api/attempts.php` хранят **каждую** проверку
+ответа отдельной строкой — как посылки в контестах, в отличие от `progress`,
+где остаётся только последнее состояние модуля. Поля: курс, задание, статус
+(`accepted` / `wrong_answer` / `partial`), баллы (`score`/`max_score`), ответ
+ученика, JSON-детали и время (UTC). `client_attempt_id` защищает от дублей при
+повторной отправке из outbox. Клиент — `na-web/shared/js/attempts-client.js`
+(копия в `oge-web/js/attempts-client.js`). Отчёт для администратора —
+`?page=admin-attempts` (фильтры по ученику, заданию, статусу и периоду).
 
 ## Установка
 
@@ -221,6 +233,22 @@ DEPLOY_SSH_KEY=/path/to/key
 
 Браузерный запрос — от имени вошедшего ученика; серверный (доверенный IP)
 может указывать `user_id` явно.
+
+### GET/POST /api/attempts.php
+
+История попыток решения задач (каждая проверка ответа — отдельная запись).
+
+- `GET ?course=oge[&task=oge1][&status=accepted][&limit=50][&before_id=N]`
+  → `{ "attempts": [...], "total": N }` (только свои попытки; доверенный IP
+  может указать `user_id`)
+- `POST` `{ course, task, status?, score?, max_score?, answer?, details?, client_attempt_id? }`
+  — одна попытка;
+- `POST` `{ course, attempts: [...] }` — пакет до 50 попыток (outbox клиента).
+
+Статусы: `accepted`, `wrong_answer`, `partial`. `client_attempt_id` +
+`UNIQUE(user_id, client_attempt_id)` делают повторную отправку идемпотентной.
+Rate-limit: 60 запросов/мин на ученика. Браузерный запрос — по куке
+`auth_session`; серверный (доверенный IP) может указывать `user_id`.
 
 ### POST /api/track.php
 

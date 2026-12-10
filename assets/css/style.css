@@ -449,6 +449,52 @@ body {
     color: var(--text-muted);
 }
 
+/* История попыток решения задач (admin/attempts.php) */
+.attempt-status-accepted,
+.attempt-status-wrong,
+.attempt-status-partial {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.attempt-status-accepted {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.attempt-status-wrong {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.attempt-status-partial {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.attempt-answer {
+    max-width: 320px;
+    word-break: break-word;
+}
+
+.attempt-details {
+    max-width: 360px;
+    max-height: 220px;
+    overflow: auto;
+    margin: 8px 0 0;
+    padding: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
 .stats-row {
     display: flex;
     flex-wrap: wrap;

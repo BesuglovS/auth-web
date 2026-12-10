@@ -20,6 +20,7 @@
                 <a href="<?= BASE_URL ?>/index.php?page=admin-groups" class="nav-link">Классы</a>
                 <a href="<?= BASE_URL ?>/index.php?page=admin-change-password" class="nav-link">Сброс пароля</a>
                 <a href="<?= BASE_URL ?>/index.php?page=admin-activity" class="nav-link">Активность</a>
+                <a href="<?= BASE_URL ?>/index.php?page=admin-attempts" class="nav-link">Попытки</a>
                 <?php endif; ?>
                 <span class="nav-user"><?= htmlspecialchars(Auth::getUserName()) ?></span>
                 <a href="<?= BASE_URL ?>/index.php?page=logout" class="nav-link nav-logout">Выйти</a>

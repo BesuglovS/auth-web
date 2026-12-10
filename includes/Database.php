@@ -62,6 +62,13 @@ class Database
             self::migrateV4($db);
             $db->exec('PRAGMA user_version = 4');
         }
+        // v5: история попыток решения задач (контест-подобная модель:
+        // каждая проверка ответа — отдельная запись, а не только агрегат
+        // в progress). Клиент — oge-web/js/attempts-client.js.
+        if ($version < 5) {
+            self::migrateV5($db);
+            $db->exec('PRAGMA user_version = 5');
+        }
 
         // Очистка протухших сессий — изредка, а не на каждом запросе.
         if (random_int(1, 100) === 1) {
@@ -258,6 +265,46 @@ class Database
             UPDATE progress
                SET updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', updated_at)
              WHERE updated_at GLOB '$legacyPattern'
+        ");
+    }
+
+    /**
+     * Миграция v5: история попыток решения задач.
+     *
+     * progress хранит только последнее состояние модуля (агрегат), поэтому
+     * по нему нельзя понять, сколько раз ученик ошибался и что именно
+     * отвечал. Здесь — контест-подобная модель: одна строка на каждую
+     * проверку ответа. client_attempt_id приходит от клиента и защищает
+     * от дублей при повторной отправке из outbox.
+     *
+     * status: accepted | wrong_answer | partial
+     * score/max_score: для заданий с несколькими проверками (тесты
+     * задания 16, клетки задания 15); для обычных заданий 0/1 и 1/1.
+     */
+    private static function migrateV5(PDO $db): void
+    {
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                course TEXT NOT NULL,
+                task TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'wrong_answer',
+                score INTEGER NOT NULL DEFAULT 0,
+                max_score INTEGER NOT NULL DEFAULT 1,
+                answer TEXT NOT NULL DEFAULT '',
+                details TEXT,
+                client_attempt_id TEXT,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                UNIQUE (user_id, client_attempt_id)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id);
+            CREATE INDEX IF NOT EXISTS idx_attempts_user_course ON attempts(user_id, course);
+            CREATE INDEX IF NOT EXISTS idx_attempts_course_task ON attempts(course, task);
+            CREATE INDEX IF NOT EXISTS idx_attempts_course_created ON attempts(course, created_at);
+            CREATE INDEX IF NOT EXISTS idx_attempts_created ON attempts(created_at);
         ");
     }
 

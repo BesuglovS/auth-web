@@ -19,6 +19,10 @@ Nayanova Academy. Чистый **PHP 8 + SQLite** без зависимосте�
    с `ALLOWED_IPS`) — курсы (`python-web`, `ai-web` через `ProgressReporter.php`) отчитываются за ученика.
    Браузерные запросы (с `Origin`) обязаны проходить по куке `auth_session` — никогда не пускайте их
    через override.
+   **`api/attempts.php`** — история попыток решения задач (каждая проверка ответа отдельной строкой,
+   таблица `attempts`): статус `accepted/wrong_answer/partial`, баллы, ответ, детали. Используется
+   `oge-web/js/attempts-client.js`; отличается от `progress` (там только последнее состояние модуля).
+   Идемпотентность — `client_attempt_id` + `UNIQUE(user_id, client_attempt_id)`; rate-limit 60 запросов/мин.
 5. **CSRF**: все form-POST требуют сменный токен. **Rate-limit входа ЕСТЬ**: `Auth::login()`
    ограничивает неудачные попытки (10 за 5 минут на логин и на IP, таблица `rate_limits`,
    см. `LOGIN_RATE_*` в `includes/Auth.php`) — не удаляйте и не ослабляйте его.
@@ -28,7 +32,7 @@ Nayanova Academy. Чистый **PHP 8 + SQLite** без зависимосте�
 8. **`data/auth.db` — устаревший снапшот схемы** (только `users`+`sessions`). Не считайте её
    продакшен-авторитетом; живёт БД на сервере и исключена из git/деплоя. Схема — программные миграции
    `Database.php` (`PRAGMA user_version`; v3 = родители: `parents`, `student_parents`;
-   v4 = ISO-8601 UTC в `progress.updated_at`).
+   v4 = ISO-8601 UTC в `progress.updated_at`; v5 = история попыток `attempts`).
 9. **Родители — единый источник здесь.** У каждого родителя обязательна учётная запись (`parents.user_id`
    NOT NULL UNIQUE → users), админка `admin/parents.php` (`page=admin-parents`, класс includes/Parents.php),
    API для зеркал — `api/public_parents.php` (те же гейты CORS/IP, что и `public_users.php`); j-web синхронизирует
@@ -58,9 +62,9 @@ php -S 127.0.0.1:8080        # локальный dev-сервер (требуе
 ```
 config.php               # КЛЮЧЕВОЙ: параметры сессии, ALLOWED_ORIGINS, ALLOWED_IPS, пути, CORS
 index.php                # фронт-контроллер/роутер
-api/                     # JSON-эндпоинты: check.php, login.php, logout.php, progress.php, track.php, groups.php, public_users.php, user_groups.php, admin_*.php ...
+api/                     # JSON-эндпоинты: check.php, login.php, logout.php, progress.php, attempts.php, track.php, groups.php, public_users.php, user_groups.php, admin_*.php ...
 includes/                # PHP-классы: Database, Auth, Parents, Router (без namespace)
-admin/                   # админка: пользователи, классы, группы, активность, импорт
+admin/                   # админка: пользователи, классы, группы, активность, попытки, импорт
 assets/js/tracking-client.js   # КАНОНИЧНЫЙ heartbeat-клиент (копируется на поддомены)
 templates/               # PHP-шаблоны (layout.php + партиалы)
 data/auth.db             # SQLite (на сервере; локально — устаревший снапшот)

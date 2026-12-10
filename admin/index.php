@@ -9,5 +9,6 @@ $pageTitle = 'Админ-панель';
         <a href="<?= BASE_URL ?>/index.php?page=admin-groups" class="home-link home-link-admin">Управление классами</a>
         <a href="<?= BASE_URL ?>/index.php?page=admin-change-password" class="home-link home-link-admin">Сбросить пароль</a>
         <a href="<?= BASE_URL ?>/index.php?page=admin-activity" class="home-link home-link-admin">Активность учеников</a>
+        <a href="<?= BASE_URL ?>/index.php?page=admin-attempts" class="home-link home-link-admin">Попытки решения</a>
     </div>
 </div>
