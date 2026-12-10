@@ -495,6 +495,125 @@ body {
     word-break: break-word;
 }
 
+/* Матрица «ученики × задания ОГЭ» на странице класса */
+.attempts-columns-fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.attempts-columns-fieldset legend {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.attempts-columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-bottom: 12px;
+}
+
+.attempts-column-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text);
+}
+
+.attempts-column-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.attempts-matrix-wrapper {
+    max-height: 70vh;
+    overflow: auto;
+}
+
+.attempts-matrix th,
+.attempts-matrix td {
+    text-align: center;
+    white-space: nowrap;
+}
+
+.attempts-matrix th {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.attempts-matrix .attempts-sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    min-width: 190px;
+    text-align: left;
+    background: var(--card-bg);
+}
+
+.attempts-matrix thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
+}
+
+.attempts-matrix thead .attempts-sticky-col {
+    z-index: 3;
+}
+
+.attempts-matrix tbody tr:hover .attempts-sticky-col {
+    background: var(--bg);
+}
+
+.attempts-matrix tfoot th,
+.attempts-matrix tfoot td {
+    background: var(--bg);
+    border-top: 2px solid var(--border);
+    font-weight: 600;
+}
+
+.attempts-task-col {
+    min-width: 86px;
+    vertical-align: bottom;
+}
+
+.attempts-task-num {
+    display: block;
+    font-size: 15px;
+    color: var(--text);
+}
+
+.attempts-task-name {
+    display: block;
+    max-width: 98px;
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 400;
+    line-height: 1.15;
+    white-space: normal;
+}
+
+.attempts-cell {
+    font-variant-numeric: tabular-nums;
+}
+
+.attempts-cell.has-solved {
+    color: #166534;
+    font-weight: 600;
+    background: #f0fdf4;
+}
+
+.attempts-total-col {
+    background: var(--bg);
+    font-weight: 600;
+}
+
 .stats-row {
     display: flex;
     flex-wrap: wrap;

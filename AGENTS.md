@@ -63,7 +63,7 @@ php -S 127.0.0.1:8080        # локальный dev-сервер (требуе
 config.php               # КЛЮЧЕВОЙ: параметры сессии, ALLOWED_ORIGINS, ALLOWED_IPS, пути, CORS
 index.php                # фронт-контроллер/роутер
 api/                     # JSON-эндпоинты: check.php, login.php, logout.php, progress.php, attempts.php, track.php, groups.php, public_users.php, user_groups.php, admin_*.php ...
-includes/                # PHP-классы: Database, Auth, Parents, Router (без namespace)
+includes/                # PHP-классы: Database, Auth, Parents, Router, OgeTasks (без namespace)
 admin/                   # админка: пользователи, классы, группы, активность, попытки, импорт
 assets/js/tracking-client.js   # КАНОНИЧНЫЙ heartbeat-клиент (копируется на поддомены)
 templates/               # PHP-шаблоны (layout.php + партиалы)

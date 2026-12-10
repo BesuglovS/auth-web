@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/Parents.php';
+require_once __DIR__ . '/../includes/OgeTasks.php';
 
 $pageTitle = 'Управление классами';
 $db = Database::getInstance();
@@ -122,6 +123,57 @@ if (isset($_GET['edit'])) {
         $groupUsers = Auth::getGroupUsers((int) $editGroup['id']);
     }
 }
+
+// ─── Матрица «ученики × задания ОГЭ» ───
+$ogeTaskLabels = OgeTasks::labels();
+$allOgeTasks = array_keys($ogeTaskLabels);
+$selectedOgeTasks = $allOgeTasks;
+
+// Если форма выбора столбцов отправлена (?columns=1) — показываем только
+// отмеченные задания; пустой выбор означает «столбцы не выбраны».
+// Без параметров (обычный вход) по умолчанию показываем все задания.
+if (isset($_GET['columns']) || isset($_GET['tasks'])) {
+    $selectedOgeTasks = [];
+    if (isset($_GET['tasks'])) {
+        $requested = is_array($_GET['tasks']) ? $_GET['tasks'] : [$_GET['tasks']];
+        $requested = array_map('strval', $requested);
+        $selectedOgeTasks = array_values(array_intersect($allOgeTasks, $requested));
+    }
+}
+
+$ogeMatrix = [];
+$ogeTaskTotals = [];
+$ogeUserTotals = [];
+if ($editGroup && $groupUsers && $selectedOgeTasks) {
+    $groupUserIds = array_map(fn (array $gu): int => (int) $gu['id'], $groupUsers);
+    $userPlaceholders = implode(',', array_fill(0, count($groupUserIds), '?'));
+    $taskPlaceholders = implode(',', array_fill(0, count($selectedOgeTasks), '?'));
+
+    $stmt = $db->prepare(
+        "SELECT user_id, task,
+                SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) AS solved,
+                COUNT(*) AS total,
+                MAX(CASE WHEN status = 'accepted' THEN created_at END) AS last_solved
+           FROM attempts
+          WHERE user_id IN ($userPlaceholders)
+            AND course = 'oge'
+            AND task IN ($taskPlaceholders)
+          GROUP BY user_id, task"
+    );
+    $stmt->execute(array_merge($groupUserIds, $selectedOgeTasks));
+
+    foreach ($stmt->fetchAll() as $row) {
+        $uid = (int) $row['user_id'];
+        $task = (string) $row['task'];
+        $ogeMatrix[$uid][$task] = [
+            'solved' => (int) $row['solved'],
+            'total' => (int) $row['total'],
+            'last_solved' => $row['last_solved'],
+        ];
+        $ogeTaskTotals[$task] = ($ogeTaskTotals[$task] ?? 0) + (int) $row['solved'];
+        $ogeUserTotals[$uid] = ($ogeUserTotals[$uid] ?? 0) + (int) $row['solved'];
+    }
+}
 ?>
 <div class="auth-card auth-card-wide">
     <h1 class="auth-title">Классы</h1>
@@ -198,6 +250,94 @@ if (isset($_GET['edit'])) {
                 </tbody>
             </table>
         </div>
+
+        <h2 style="margin-top: 24px;">Результаты по заданиям ОГЭ</h2>
+        <p class="muted" style="margin-bottom: 12px;">
+            В ячейке — количество принятых (accepted) попыток по заданию. Наведите курсор,
+            чтобы увидеть все попытки и дату последнего решения.
+        </p>
+
+        <form method="get" class="attempts-columns-form" aria-label="Выбор заданий в таблице">
+            <input type="hidden" name="page" value="admin-groups">
+            <input type="hidden" name="edit" value="<?= (int) $editGroup['id'] ?>">
+            <input type="hidden" name="columns" value="1">
+            <fieldset class="attempts-columns-fieldset">
+                <legend>Задания в столбцах</legend>
+                <div class="attempts-columns">
+                    <?php foreach ($ogeTaskLabels as $code => $label): ?>
+                    <label class="attempts-column-check">
+                        <input type="checkbox" name="tasks[]" value="<?= htmlspecialchars($code) ?>" <?= in_array($code, $selectedOgeTasks, true) ? 'checked' : '' ?>>
+                        <span><?= htmlspecialchars($label) ?></span>
+                    </label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="attempts-column-actions">
+                    <button type="submit" class="btn btn-small btn-primary">Показать выбранные</button>
+                    <a class="btn btn-small btn-secondary" href="<?= htmlspecialchars(BASE_URL . '/index.php?page=admin-groups&edit=' . (int) $editGroup['id']) ?>">Все задания</a>
+                    <a class="btn btn-small btn-secondary" href="<?= htmlspecialchars(BASE_URL . '/index.php?' . http_build_query(['page' => 'admin-groups', 'edit' => (int) $editGroup['id'], 'columns' => 1])) ?>">Скрыть все</a>
+                </div>
+            </fieldset>
+        </form>
+
+        <?php if (!$groupUsers): ?>
+            <p class="muted">В классе нет учеников — таблица появится после добавления.</p>
+        <?php elseif (!$selectedOgeTasks): ?>
+            <p class="muted">Столбцы не выбраны. Отметьте нужные задания выше.</p>
+        <?php else: ?>
+        <div class="table-wrapper attempts-matrix-wrapper">
+            <table class="data-table attempts-matrix">
+                <thead>
+                    <tr>
+                        <th class="attempts-sticky-col">Ученик</th>
+                        <?php foreach ($selectedOgeTasks as $task): ?>
+                            <?php [$num, $name] = OgeTasks::shortLabel($task); ?>
+                            <th class="attempts-task-col" title="<?= htmlspecialchars($ogeTaskLabels[$task]) ?>">
+                                <span class="attempts-task-num"><?= htmlspecialchars($num) ?></span>
+                                <span class="attempts-task-name"><?= htmlspecialchars($name) ?></span>
+                            </th>
+                        <?php endforeach; ?>
+                        <th class="attempts-total-col">Всего</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($groupUsers as $gu): ?>
+                    <?php $uid = (int) $gu['id']; ?>
+                    <tr>
+                        <th class="attempts-sticky-col">
+                            <?= htmlspecialchars($gu['display_name']) ?><br>
+                            <small class="muted"><?= htmlspecialchars($gu['login']) ?></small>
+                        </th>
+                        <?php foreach ($selectedOgeTasks as $task): ?>
+                            <?php
+                            $cell = $ogeMatrix[$uid][$task] ?? null;
+                            $solved = (int) ($cell['solved'] ?? 0);
+                            $total = (int) ($cell['total'] ?? 0);
+                            $last = $cell['last_solved'] ?? null;
+                            $cellTitle = $solved > 0
+                                ? 'Решено: ' . $solved . ' из ' . $total . ' попыток'
+                                    . ($last ? '; последнее: ' . displayDateTime($last) : '')
+                                : ($total > 0 ? 'Попыток: ' . $total . ', принятых нет' : 'Не решал');
+                            ?>
+                            <td class="attempts-cell<?= $solved > 0 ? ' has-solved' : '' ?>" title="<?= htmlspecialchars($cellTitle) ?>">
+                                <?= $solved > 0 ? (int) $solved : '<span class="muted">—</span>' ?>
+                            </td>
+                        <?php endforeach; ?>
+                        <td class="attempts-total-col"><strong><?= (int) ($ogeUserTotals[$uid] ?? 0) ?></strong></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th class="attempts-sticky-col">Итого по заданию</th>
+                        <?php foreach ($selectedOgeTasks as $task): ?>
+                            <td><?= (int) ($ogeTaskTotals[$task] ?? 0) ?></td>
+                        <?php endforeach; ?>
+                        <td class="attempts-total-col"><strong><?= (int) array_sum($ogeUserTotals) ?></strong></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <?php endif; ?>
 
         <h2 style="margin-top: 24px;">Добавить ученика</h2>
         <form method="POST" class="auth-form auth-form-compact">
