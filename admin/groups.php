@@ -174,6 +174,76 @@ if ($editGroup && $groupUsers && $selectedOgeTasks) {
         $ogeUserTotals[$uid] = ($ogeUserTotals[$uid] ?? 0) + (int) $row['solved'];
     }
 }
+
+// ─── Сортировка матрицы ───
+// Сортировать можно по имени, по сумме во всех выбранных столбцах и по
+// каждой колонке отдельно. По умолчанию — по сумме решённых (desc).
+$matrixSort = isset($_GET['sort']) ? (string) $_GET['sort'] : 'total';
+$sortableKeys = array_merge(['name', 'total'], $selectedOgeTasks);
+if (!in_array($matrixSort, $sortableKeys, true)) {
+    $matrixSort = 'total';
+}
+$matrixDir = isset($_GET['dir']) ? (string) $_GET['dir'] : '';
+if ($matrixDir !== 'asc' && $matrixDir !== 'desc') {
+    $matrixDir = $matrixSort === 'name' ? 'asc' : 'desc';
+}
+
+$matrixUsers = $groupUsers;
+if ($matrixUsers) {
+    usort($matrixUsers, function (array $a, array $b) use ($matrixSort, $matrixDir, $ogeMatrix, $ogeUserTotals): int {
+        $aid = (int) $a['id'];
+        $bid = (int) $b['id'];
+
+        if ($matrixSort === 'name') {
+            $cmp = strnatcasecmp((string) $a['display_name'], (string) $b['display_name']);
+            if ($cmp === 0) {
+                $cmp = strnatcasecmp((string) $a['login'], (string) $b['login']);
+            }
+            return $matrixDir === 'desc' ? -$cmp : $cmp;
+        }
+
+        if ($matrixSort === 'total') {
+            $av = (int) ($ogeUserTotals[$aid] ?? 0);
+            $bv = (int) ($ogeUserTotals[$bid] ?? 0);
+        } else {
+            $av = (int) ($ogeMatrix[$aid][$matrixSort]['solved'] ?? 0);
+            $bv = (int) ($ogeMatrix[$bid][$matrixSort]['solved'] ?? 0);
+        }
+        $cmp = $av <=> $bv;
+        if ($cmp !== 0) {
+            return $matrixDir === 'desc' ? -$cmp : $cmp;
+        }
+        // При равенстве — по имени, чтобы порядок был стабильным.
+        $cmp = strnatcasecmp((string) $a['display_name'], (string) $b['display_name']);
+        return $cmp !== 0 ? $cmp : strnatcasecmp((string) $a['login'], (string) $b['login']);
+    });
+}
+
+$matrixQuery = [
+    'page' => 'admin-groups',
+    'edit' => (int) ($editGroup['id'] ?? 0),
+];
+if (isset($_GET['columns']) || isset($_GET['tasks'])) {
+    $matrixQuery['columns'] = 1;
+    if ($selectedOgeTasks) {
+        $matrixQuery['tasks'] = $selectedOgeTasks;
+    }
+}
+$matrixUrl = function (array $extra) use ($matrixQuery): string {
+    return BASE_URL . '/index.php?' . http_build_query(array_merge($matrixQuery, $extra));
+};
+$matrixSortUrl = function (string $key) use ($matrixUrl, $matrixSort, $matrixDir): string {
+    $nextDir = $matrixSort === $key
+        ? ($matrixDir === 'asc' ? 'desc' : 'asc')
+        : ($key === 'name' ? 'asc' : 'desc');
+    return $matrixUrl(['sort' => $key, 'dir' => $nextDir]);
+};
+$matrixSortInd = function (string $key) use ($matrixSort, $matrixDir): string {
+    if ($matrixSort === $key) {
+        return $matrixDir === 'asc' ? '▲' : '▼';
+    }
+    return '↕';
+};
 ?>
 <div class="auth-card auth-card-wide">
     <h1 class="auth-title">Классы</h1>
@@ -254,7 +324,9 @@ if ($editGroup && $groupUsers && $selectedOgeTasks) {
         <h2 id="oge-results" style="margin-top: 24px;">Результаты по заданиям ОГЭ</h2>
         <p class="muted" style="margin-bottom: 12px;">
             В ячейке — количество принятых (accepted) попыток по заданию. Наведите курсор,
-            чтобы увидеть все попытки и дату последнего решения.
+            чтобы увидеть все попытки и дату последнего решения. Нажмите на заголовок
+            столбца, чтобы отсортировать учеников по количеству решённых в этом столбце;
+            «Всего» — по сумме во всех выбранных столбцах.
         </p>
 
         <form method="get" class="attempts-class-picker" aria-label="Выбор класса">
@@ -265,6 +337,8 @@ if ($editGroup && $groupUsers && $selectedOgeTasks) {
                     <input type="hidden" name="tasks[]" value="<?= htmlspecialchars($task) ?>">
                 <?php endforeach; ?>
             <?php endif; ?>
+            <input type="hidden" name="sort" value="<?= htmlspecialchars($matrixSort) ?>">
+            <input type="hidden" name="dir" value="<?= htmlspecialchars($matrixDir) ?>">
             <div class="form-group">
                 <label for="matrix_group_id">Класс</label>
                 <select name="edit" id="matrix_group_id">
@@ -284,6 +358,8 @@ if ($editGroup && $groupUsers && $selectedOgeTasks) {
             <input type="hidden" name="page" value="admin-groups">
             <input type="hidden" name="edit" value="<?= (int) $editGroup['id'] ?>">
             <input type="hidden" name="columns" value="1">
+            <input type="hidden" name="sort" value="<?= htmlspecialchars($matrixSort) ?>">
+            <input type="hidden" name="dir" value="<?= htmlspecialchars($matrixDir) ?>">
             <fieldset class="attempts-columns-fieldset">
                 <legend>Задания в столбцах</legend>
                 <div class="attempts-columns">
@@ -311,19 +387,30 @@ if ($editGroup && $groupUsers && $selectedOgeTasks) {
             <table class="data-table attempts-matrix">
                 <thead>
                     <tr>
-                        <th class="attempts-sticky-col">Ученик</th>
+                        <th class="attempts-sticky-col" aria-sort="<?= $matrixSort === 'name' ? ($matrixDir === 'asc' ? 'ascending' : 'descending') : 'none' ?>">
+                            <a class="attempts-sort-link" href="<?= htmlspecialchars($matrixSortUrl('name')) ?>">
+                                Ученик <span class="attempts-sort-ind<?= $matrixSort === 'name' ? ' is-active' : '' ?>"><?= $matrixSortInd('name') ?></span>
+                            </a>
+                        </th>
                         <?php foreach ($selectedOgeTasks as $task): ?>
                             <?php [$num, $name] = OgeTasks::shortLabel($task); ?>
-                            <th class="attempts-task-col" title="<?= htmlspecialchars($ogeTaskLabels[$task]) ?>">
-                                <span class="attempts-task-num"><?= htmlspecialchars($num) ?></span>
-                                <span class="attempts-task-name"><?= htmlspecialchars($name) ?></span>
+                            <th class="attempts-task-col" title="<?= htmlspecialchars($ogeTaskLabels[$task]) ?>" aria-sort="<?= $matrixSort === $task ? ($matrixDir === 'asc' ? 'ascending' : 'descending') : 'none' ?>">
+                                <a class="attempts-sort-link" href="<?= htmlspecialchars($matrixSortUrl($task)) ?>" title="Сортировать по количеству решённых">
+                                    <span class="attempts-task-num"><?= htmlspecialchars($num) ?></span>
+                                    <span class="attempts-task-name"><?= htmlspecialchars($name) ?></span>
+                                    <span class="attempts-sort-ind<?= $matrixSort === $task ? ' is-active' : '' ?>"><?= $matrixSortInd($task) ?></span>
+                                </a>
                             </th>
                         <?php endforeach; ?>
-                        <th class="attempts-total-col">Всего</th>
+                        <th class="attempts-total-col" aria-sort="<?= $matrixSort === 'total' ? ($matrixDir === 'asc' ? 'ascending' : 'descending') : 'none' ?>">
+                            <a class="attempts-sort-link" href="<?= htmlspecialchars($matrixSortUrl('total')) ?>" title="Сортировать по сумме решённых">
+                                Всего <span class="attempts-sort-ind<?= $matrixSort === 'total' ? ' is-active' : '' ?>"><?= $matrixSortInd('total') ?></span>
+                            </a>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($groupUsers as $gu): ?>
+                    <?php foreach ($matrixUsers as $gu): ?>
                     <?php $uid = (int) $gu['id']; ?>
                     <tr>
                         <th class="attempts-sticky-col">
